@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>独立测试页面</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 40px;
+      background: #f5f5f5;
+    }
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: white;
+      padding: 30px;
+      border-radius: 8px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+    }
+    h1 { color: #333; }
+    .section {
+      margin: 20px 0;
+      padding: 20px;
+      border: 1px solid #eee;
+      border-radius: 4px;
+    }
+    button {
+      padding: 10px 20px;
+      margin: 5px;
+      font-size: 14px;
+      cursor: pointer;
+      border: none;
+      border-radius: 4px;
+      background: #409EFF;
+      color: white;
+    }
+    button:hover { background: #66b1ff; }
+    button.success { background: #67C23A; }
+    button.warning { background: #E6A23C; }
+    button.danger { background: #F56C6C; }
+    input {
+      padding: 10px;
+      margin: 5px;
+      border: 1px solid #dcdfe6;
+      border-radius: 4px;
+      width: 200px;
+    }
+    #result {
+      margin-top: 20px;
+      padding: 15px;
+      background: #f5f7fa;
+      border-radius: 4px;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔧 独立功能测试页面</h1>
+    <p>这是一个纯 HTML/JS 测试页面，用于排除 Vue/Element Plus 的问题</p>
+
+    <div class="section">
+      <h3>1. 按钮点击测试</h3>
+      <button onclick="alert('普通按钮被点击!')">普通按钮</button>
+      <button class="success" onclick="log('Success 按钮被点击')">Success</button>
+      <button class="warning" onclick="log('Warning 按钮被点击')">Warning</button>
+      <button class="danger" onclick="log('Danger 按钮被点击')">Danger</button>
+    </div>
+
+    <div class="section">
+      <h3>2. API 登录测试</h3>
+      <input type="text" id="username" placeholder="用户名" value="admin">
+      <input type="password" id="password" placeholder="密码" value="admin123">
+      <button onclick="testLogin()">测试登录</button>
+      <button onclick="testHealth()">健康检查</button>
+    </div>
+
+    <div class="section">
+      <h3>3. 招标流程测试</h3>
+      <button onclick="testBidding()">模拟完整招标流程</button>
+    </div>
+
+    <div id="result">结果将显示在这里...</div>
+  </div>
+
+  <script>
+    function log(msg) {
+      const result = document.getElementById('result');
+      const time = new Date().toLocaleTimeString();
+      result.textContent = `[${time}] ${msg}\n` + result.textContent;
+    }
+
+    async function testLogin() {
+      const username = document.getElementById('username').value;
+      const password = document.getElementById('password').value;
+
+      log('正在登录...');
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+
+        const data = await res.json();
+
+        if (data.status === 'success') {
+          log('✅ 登录成功! Token: ' + data.data.token.substring(0, 30) + '...');
+          log('用户: ' + data.data.user.realName + ' (' + data.data.user.role.name + ')');
+        } else {
+          log('❌ 登录失败: ' + data.message);
+        }
+      } catch (err) {
+        log('❌ 请求错误: ' + err.message);
+      }
+    }
+
+    async function testHealth() {
+      log('检查服务器健康状态...');
+      try {
+        const res = await fetch('/api/health');
+        const data = await res.json();
+        log('✅ 服务器状态: ' + JSON.stringify(data));
+      } catch (err) {
+        log('❌ 服务器无响应: ' + err.message);
+      }
+    }
+
+    async function testBidding() {
+      log('========== 开始招标流程测试 ==========');
+
+      // 1. 登录
+      log('步骤1: 登录系统...');
+      const loginRes = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'admin', password: 'admin123' })
+      });
+      const loginData = await loginRes.json();
+
+      if (loginData.status !== 'success') {
+        log('❌ 登录失败，终止测试');
+        return;
+      }
+
+      const token = loginData.data.token;
+      log('✅ 登录成功');
+
+      // 2. 获取用户列表
+      log('步骤2: 获取用户列表...');
+      const usersRes = await fetch('/api/users', {
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+      const usersData = await usersRes.json();
+      log('✅ 用户列表: ' + (usersData.data?.list?.length || 0) + ' 个用户');
+
+      // 3. 获取项目列表
+      log('步骤3: 获取项目列表...');
+      const projectsRes = await fetch('/api/projects', {
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+      const projectsData = await projectsRes.json();
+      log('✅ 项目列表: ' + (projectsData.data?.list?.length || 0) + ' 个项目');
+
+      log('========== 测试完成 ==========');
+    }
+  </script>
+</body>
+</html>
